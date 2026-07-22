@@ -7,8 +7,7 @@ import { useBridge, type BridgeStep } from "@/lib/useBridge";
 
 const STEP_ORDER: BridgeStep[] = ["approving", "burning", "attesting", "minting"];
 const STEP_LABELS: Record<string, string> = {
-  approve: "Approve", burn: "Burn", attestation: "Attest", mint: "Mint",
-  idle: "", done: "", error: "",
+  approving: "Approve", burning: "Burn", attesting: "Attest", minting: "Mint",
 };
 
 const CHAIN_COLORS: Record<number, string> = {
@@ -16,8 +15,7 @@ const CHAIN_COLORS: Record<number, string> = {
   10: "#FF0420", 137: "#8247E5", 43114: "#E84142",
 };
 
-const short = (a?: string | null) =>
-  a ? `${a.slice(0, 6)}…${a.slice(-4)}` : "";
+const short = (a?: string | null) => a ? `${a.slice(0, 6)}…${a.slice(-4)}` : "";
 
 export default function Bridge() {
   const { address, isConnected, chain } = useAccount();
@@ -26,7 +24,7 @@ export default function Bridge() {
 
   const [src, setSrc] = useState<SourceChain>(SOURCE_CHAINS[0]);
   const [amount, setAmount] = useState("1.00");
-  const [showChainPicker, setShowChainPicker] = useState(false);
+  const [showPicker, setShowPicker] = useState(false);
 
   const { step, logs, error, txHash, bridge, reset } = useBridge();
   const busy = ["approving", "burning", "attesting", "minting"].includes(step);
@@ -51,65 +49,32 @@ export default function Bridge() {
       </div>
 
       {/* Bridge Widget */}
-      <div className="bridge-widget">
+      <div className="glass-card">
         {/* From */}
         <div className="bridge-section">
           <div className="bridge-label">From</div>
           <div className="bridge-chain-row">
             <button
-              className={`bridge-chain-btn ${showChainPicker ? "active" : ""}`}
-              onClick={() => setShowChainPicker(!showChainPicker)}
+              className={`bridge-chain-btn ${showPicker ? "active" : ""}`}
+              onClick={() => setShowPicker(!showPicker)}
             >
-              <span
-                className="bridge-chain-icon"
-                style={{ background: CHAIN_COLORS[src.id] ?? "#5B8DEF" }}
-              >
+              <span className="bridge-chain-icon" style={{ background: CHAIN_COLORS[src.id] ?? "#4F6EF7" }}>
                 {src.name[0]}
               </span>
               {src.name}
-              <span style={{ marginLeft: 2, fontSize: 10, color: "var(--text-3)" }}>▾</span>
+              <span style={{ marginLeft: 4, fontSize: 10, color: "var(--text-3)" }}>▾</span>
             </button>
           </div>
 
-          {/* Chain Picker Dropdown */}
-          {showChainPicker && (
-            <div style={{
-              marginTop: 8,
-              background: "var(--bg)",
-              border: "1px solid var(--border)",
-              borderRadius: "var(--radius-xs)",
-              padding: 4,
-              display: "flex",
-              flexDirection: "column",
-              gap: 2,
-            }}>
+          {showPicker && (
+            <div className="chain-picker">
               {SOURCE_CHAINS.map((c) => (
                 <button
                   key={c.id}
-                  onClick={() => { setSrc(c); setShowChainPicker(false); }}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 8,
-                    width: "100%",
-                    padding: "8px 10px",
-                    background: src.id === c.id ? "var(--accent-dim)" : "transparent",
-                    border: "1px solid transparent",
-                    borderRadius: "var(--radius-xs)",
-                    color: src.id === c.id ? "var(--accent)" : "var(--text)",
-                    fontSize: 13,
-                    fontWeight: 500,
-                    fontFamily: "inherit",
-                    cursor: "pointer",
-                    textAlign: "left",
-                  }}
-                  onMouseEnter={(e) => { if (src.id !== c.id) e.currentTarget.style.background = "var(--surface-2)"; }}
-                  onMouseLeave={(e) => { if (src.id !== c.id) e.currentTarget.style.background = "transparent"; }}
+                  className={`chain-option ${src.id === c.id ? "selected" : ""}`}
+                  onClick={() => { setSrc(c); setShowPicker(false); }}
                 >
-                  <span
-                    className="bridge-chain-icon"
-                    style={{ background: CHAIN_COLORS[c.id] ?? "#5B8DEF" }}
-                  >
+                  <span className="bridge-chain-icon" style={{ background: CHAIN_COLORS[c.id] ?? "#4F6EF7" }}>
                     {c.name[0]}
                   </span>
                   {c.name}
@@ -128,9 +93,9 @@ export default function Bridge() {
           <div className="bridge-token-label">USDC</div>
         </div>
 
-        {/* Swap Arrow */}
+        {/* Swap */}
         <div className="bridge-swap-row">
-          <button className="bridge-swap-btn" title="Swap direction">↓</button>
+          <button className="bridge-swap-btn">↓</button>
         </div>
 
         {/* To */}
@@ -138,7 +103,7 @@ export default function Bridge() {
           <div className="bridge-label">To</div>
           <div className="bridge-chain-row">
             <span className="bridge-chain-btn" style={{ cursor: "default" }}>
-              <span className="bridge-chain-icon" style={{ background: "#30D99A" }}>A</span>
+              <span className="bridge-chain-icon" style={{ background: "#10B981" }}>A</span>
               Arc Mainnet
             </span>
           </div>
@@ -154,7 +119,7 @@ export default function Bridge() {
 
       {/* Connect / Bridge */}
       {!isConnected ? (
-        <button className="btn-connect" onClick={handleConnect}>
+        <button className="glass-btn primary full" onClick={handleConnect}>
           Connect Wallet
         </button>
       ) : (
@@ -165,13 +130,11 @@ export default function Bridge() {
               <span className="wallet-bar-addr">{short(address)}</span>
               <span className="wallet-bar-name">{chain?.name}</span>
             </div>
-            <button className="wallet-bar-disconnect" onClick={() => disconnect()}>
-              Disconnect
-            </button>
+            <button className="wallet-bar-disconnect" onClick={() => disconnect()}>Disconnect</button>
           </div>
 
           <button
-            className="btn-connect"
+            className="glass-btn primary full"
             disabled={!amount || parseFloat(amount) <= 0 || busy}
             onClick={handleBridge}
           >
@@ -192,44 +155,25 @@ export default function Bridge() {
         </div>
       )}
 
-      {/* Status */}
-      {finalState(step) && !busy && (
-        <div style={{ textAlign: "center" }}>
-          {step === "error" ? (
-            <span className="status-err">Failed</span>
-          ) : (
-            <span className="status-ok">✓ Complete</span>
-          )}
-        </div>
+      {/* Done */}
+      {step === "done" && !busy && (
+        <div className="done-box">✓ Bridge complete! USDC will appear on Arc shortly.</div>
       )}
 
       {/* Error */}
-      {error && (
-        <div style={{
-          padding: "10px 12px",
-          borderRadius: "var(--radius-xs)",
-          background: "var(--red-dim)",
-          border: "1px solid rgba(239,83,80,0.15)",
-          color: "var(--red)",
-          fontSize: 12,
-        }}>
-          {error}
-        </div>
-      )}
+      {error && <div className="error-box">{error}</div>}
 
       {/* Log */}
       {logs.length > 0 && (
         <div className="log-box">
           {logs.map((l, i) => (
             <div key={i} className="log-entry">
-              <span className="log-time">{l}</span>
+              <span className="log-text">{l}</span>
             </div>
           ))}
           {txHash && (
             <div className="log-entry" style={{ marginTop: 4 }}>
-              <span className="log-time" style={{ color: "var(--accent)" }}>
-                Burn tx: {txHash}
-              </span>
+              <span className="log-text" style={{ color: "var(--accent)" }}>Burn tx: {txHash}</span>
             </div>
           )}
         </div>
@@ -237,26 +181,10 @@ export default function Bridge() {
 
       {/* Reset */}
       {step === "done" && (
-        <button
-          onClick={reset}
-          style={{
-            background: "none",
-            border: "none",
-            color: "var(--text-3)",
-            fontSize: 12,
-            cursor: "pointer",
-            fontFamily: "inherit",
-            textDecoration: "underline",
-            textAlign: "center",
-          }}
-        >
+        <button className="glass-btn full" onClick={reset} style={{ color: "var(--text-3)" }}>
           Reset
         </button>
       )}
     </div>
   );
-}
-
-function finalState(step: string): boolean {
-  return step === "done" || step === "error";
 }

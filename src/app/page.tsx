@@ -15,6 +15,8 @@ export default function Home() {
       flexDirection: "column",
       gap: 16,
       minHeight: "100dvh",
+      position: "relative",
+      zIndex: 1,
     }}>
       {/* Header */}
       <header style={{
@@ -25,19 +27,20 @@ export default function Home() {
       }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <div style={{
-            width: 32,
-            height: 32,
+            width: 34,
+            height: 34,
             borderRadius: 10,
             background: "linear-gradient(135deg, var(--accent), #a78bfa)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
             fontWeight: 700,
-            fontSize: 14,
+            fontSize: 15,
             color: "#fff",
             flexShrink: 0,
+            boxShadow: "0 4px 16px rgba(79, 110, 247, 0.25)",
           }}>A</div>
-          <span style={{ fontSize: 18, fontWeight: 700, letterSpacing: "-0.03em" }}>
+          <span style={{ fontSize: 18, fontWeight: 700, letterSpacing: "-0.03em", color: "var(--text)" }}>
             Arc Bridge
           </span>
         </div>
@@ -48,23 +51,17 @@ export default function Home() {
       </header>
 
       {/* Description */}
-      <p style={{ fontSize: 13, color: "var(--text-3)", lineHeight: 1.6 }}>
+      <p style={{ fontSize: 13, color: "var(--text-2)", lineHeight: 1.7 }}>
         Native USDC bridge via Circle CCTP V2 — burn, attest, mint. No wraps, no pools.
         {" "}
-        <a
-          href="https://faucet.circle.com"
-          target="_blank"
-          rel="noreferrer"
-          style={{ color: "var(--accent)", textDecoration: "none" }}
-        >
-          Faucet
+        <a href="https://faucet.circle.com" target="_blank" rel="noreferrer"
+          style={{ color: "var(--accent)", textDecoration: "none", fontWeight: 500 }}>
+          Faucet ↗
         </a>
       </p>
 
-      {/* Bridge */}
       <Bridge />
 
-      {/* Footer */}
       <footer className="footer">
         Circle App Kit · CCTP V2 ·{" "}
         <a href="https://arcscan.app" target="_blank" rel="noreferrer">Arc</a>
