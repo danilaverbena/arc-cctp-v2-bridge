@@ -6,14 +6,69 @@ const Bridge = dynamic(() => import("@/components/Bridge"), { ssr: false });
 
 export default function Home() {
   return (
-    <main className="flex-1 flex flex-col items-center px-4 py-8 gap-6 max-w-2xl mx-auto w-full">
-      <div className="text-center">
-        <h1 className="text-xl font-semibold tracking-tight">Arc Bridge</h1>
-        <p className="text-xs text-white/35 mt-1">
-          Bridge USDC to Arc Mainnet via Circle CCTP v2
-        </p>
-      </div>
+    <div style={{
+      width: "100%",
+      maxWidth: 480,
+      margin: "0 auto",
+      padding: "16px",
+      display: "flex",
+      flexDirection: "column",
+      gap: 16,
+      minHeight: "100dvh",
+    }}>
+      {/* Header */}
+      <header style={{
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        padding: "4px 0",
+      }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <div style={{
+            width: 32,
+            height: 32,
+            borderRadius: 10,
+            background: "linear-gradient(135deg, var(--accent), #a78bfa)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            fontWeight: 700,
+            fontSize: 14,
+            color: "#fff",
+            flexShrink: 0,
+          }}>A</div>
+          <span style={{ fontSize: 18, fontWeight: 700, letterSpacing: "-0.03em" }}>
+            Arc Bridge
+          </span>
+        </div>
+        <div className="toggle">
+          <button className="active">Testnet</button>
+          <button>Mainnet</button>
+        </div>
+      </header>
+
+      {/* Description */}
+      <p style={{ fontSize: 13, color: "var(--text-3)", lineHeight: 1.6 }}>
+        Native USDC bridge via Circle CCTP V2 — burn, attest, mint. No wraps, no pools.
+        {" "}
+        <a
+          href="https://faucet.circle.com"
+          target="_blank"
+          rel="noreferrer"
+          style={{ color: "var(--accent)", textDecoration: "none" }}
+        >
+          Faucet
+        </a>
+      </p>
+
+      {/* Bridge */}
       <Bridge />
-    </main>
+
+      {/* Footer */}
+      <footer className="footer">
+        Circle App Kit · CCTP V2 ·{" "}
+        <a href="https://arcscan.app" target="_blank" rel="noreferrer">Arc</a>
+      </footer>
+    </div>
   );
 }

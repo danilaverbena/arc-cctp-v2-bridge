@@ -6,23 +6,18 @@ import { SOURCE_CHAINS, type SourceChain } from "@/lib/chains";
 import { useBridge, type BridgeStep } from "@/lib/useBridge";
 
 const STEP_ORDER: BridgeStep[] = ["approving", "burning", "attesting", "minting"];
+const STEP_LABELS: Record<string, string> = {
+  approve: "Approve", burn: "Burn", attestation: "Attest", mint: "Mint",
+  idle: "", done: "", error: "",
+};
 
-function StepDot({ step, current }: { step: BridgeStep; current: BridgeStep }) {
-  const idx = STEP_ORDER.indexOf(step);
-  const cur = STEP_ORDER.indexOf(current);
-  const color =
-    current === step
-      ? "bg-yellow-400 animate-pulse"
-      : cur > idx
-        ? "bg-green-400"
-        : "bg-gray-600";
-  return (
-    <div className="flex items-center gap-2 flex-1">
-      <div className={`w-2 h-2 rounded-full ${color}`} />
-      <span className="text-[10px] text-white/40 capitalize">{step}</span>
-    </div>
-  );
-}
+const CHAIN_COLORS: Record<number, string> = {
+  1: "#627EEA", 8453: "#0052FF", 42161: "#28A0F0",
+  10: "#FF0420", 137: "#8247E5", 43114: "#E84142",
+};
+
+const short = (a?: string | null) =>
+  a ? `${a.slice(0, 6)}…${a.slice(-4)}` : "";
 
 export default function Bridge() {
   const { address, isConnected, chain } = useAccount();
@@ -30,10 +25,10 @@ export default function Bridge() {
   const { disconnect } = useDisconnect();
 
   const [src, setSrc] = useState<SourceChain>(SOURCE_CHAINS[0]);
-  const [amount, setAmount] = useState("");
+  const [amount, setAmount] = useState("1.00");
+  const [showChainPicker, setShowChainPicker] = useState(false);
 
   const { step, logs, error, txHash, bridge, reset } = useBridge();
-
   const busy = ["approving", "burning", "attesting", "minting"].includes(step);
 
   const handleBridge = () => {
@@ -41,176 +36,227 @@ export default function Bridge() {
     bridge(src, amount);
   };
 
+  const handleConnect = () => {
+    const inj = connectors.find((c) => c.id === "injected");
+    if (inj) connect({ connector: inj });
+  };
+
   return (
-    <div className="w-full max-w-lg mx-auto flex flex-col gap-4">
+    <div className="w-full flex flex-col gap-3">
       {/* Banner */}
-      <div className="flex items-start gap-2 px-4 py-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400 text-sm">
-        <span className="mt-0.5">⚠</span>
-        <span>
-          Arc Mainnet is in preview. Attestation may take 5-10 min until Circle
-          enables production IRIS for domain 26.
-        </span>
+      <div className="banner pending">
+        <strong>Arc Mainnet is in preview.</strong>
+        <span>Attestation may take 5-10 min until Circle enables production IRIS for domain 26.</span>
+        <span className="warn">Operations with real funds.</span>
       </div>
 
-      {/* Card */}
-      <div className="glass rounded-2xl p-5 flex flex-col gap-4">
+      {/* Bridge Widget */}
+      <div className="bridge-widget">
         {/* From */}
-        <div>
-          <p className="text-xs text-white/40 mb-2 font-medium">From</p>
-          <div className="flex flex-wrap gap-2">
-            {SOURCE_CHAINS.map((c) => (
-              <button
-                key={c.id}
-                onClick={() => setSrc(c)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${
-                  src.id === c.id ? "border-2" : "border border-white/10 hover:border-white/20"
-                }`}
-                style={{
-                  borderColor: src.id === c.id ? c.color : undefined,
-                  background: src.id === c.id ? `${c.color}20` : "rgba(255,255,255,0.03)",
-                }}
+        <div className="bridge-section">
+          <div className="bridge-label">From</div>
+          <div className="bridge-chain-row">
+            <button
+              className={`bridge-chain-btn ${showChainPicker ? "active" : ""}`}
+              onClick={() => setShowChainPicker(!showChainPicker)}
+            >
+              <span
+                className="bridge-chain-icon"
+                style={{ background: CHAIN_COLORS[src.id] ?? "#5B8DEF" }}
               >
-                <span className="font-bold" style={{ color: c.color }}>{c.icon}</span>
-                {c.name}
-              </button>
-            ))}
+                {src.name[0]}
+              </span>
+              {src.name}
+              <span style={{ marginLeft: 2, fontSize: 10, color: "var(--text-3)" }}>▾</span>
+            </button>
           </div>
+
+          {/* Chain Picker Dropdown */}
+          {showChainPicker && (
+            <div style={{
+              marginTop: 8,
+              background: "var(--bg)",
+              border: "1px solid var(--border)",
+              borderRadius: "var(--radius-xs)",
+              padding: 4,
+              display: "flex",
+              flexDirection: "column",
+              gap: 2,
+            }}>
+              {SOURCE_CHAINS.map((c) => (
+                <button
+                  key={c.id}
+                  onClick={() => { setSrc(c); setShowChainPicker(false); }}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 8,
+                    width: "100%",
+                    padding: "8px 10px",
+                    background: src.id === c.id ? "var(--accent-dim)" : "transparent",
+                    border: "1px solid transparent",
+                    borderRadius: "var(--radius-xs)",
+                    color: src.id === c.id ? "var(--accent)" : "var(--text)",
+                    fontSize: 13,
+                    fontWeight: 500,
+                    fontFamily: "inherit",
+                    cursor: "pointer",
+                    textAlign: "left",
+                  }}
+                  onMouseEnter={(e) => { if (src.id !== c.id) e.currentTarget.style.background = "var(--surface-2)"; }}
+                  onMouseLeave={(e) => { if (src.id !== c.id) e.currentTarget.style.background = "transparent"; }}
+                >
+                  <span
+                    className="bridge-chain-icon"
+                    style={{ background: CHAIN_COLORS[c.id] ?? "#5B8DEF" }}
+                  >
+                    {c.name[0]}
+                  </span>
+                  {c.name}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <input
+            className="bridge-amount-input"
+            value={amount}
+            inputMode="decimal"
+            placeholder="0"
+            onChange={(e) => setAmount(e.target.value)}
+          />
+          <div className="bridge-token-label">USDC</div>
+        </div>
+
+        {/* Swap Arrow */}
+        <div className="bridge-swap-row">
+          <button className="bridge-swap-btn" title="Swap direction">↓</button>
         </div>
 
         {/* To */}
-        <div className="flex items-center justify-between px-3 py-2.5 rounded-xl bg-white/3 border border-white/5">
-          <span className="text-xs text-white/40 font-medium">To</span>
-          <span className="text-sm font-medium text-emerald-400">→ Arc Mainnet</span>
+        <div className="bridge-section">
+          <div className="bridge-label">To</div>
+          <div className="bridge-chain-row">
+            <span className="bridge-chain-btn" style={{ cursor: "default" }}>
+              <span className="bridge-chain-icon" style={{ background: "#30D99A" }}>A</span>
+              Arc Mainnet
+            </span>
+          </div>
         </div>
 
-        {/* Amount */}
-        <div>
-          <label className="text-xs text-white/40 font-medium mb-1.5 block">
-            Amount (USDC)
-          </label>
-          <input
-            type="number"
-            placeholder="0.00"
-            step="0.000001"
-            min="0"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-white/20 font-mono text-lg outline-none focus:border-indigo-500/40 transition-colors"
-          />
+        {/* Meta */}
+        <div className="bridge-meta">
+          <span className="bridge-meta-time">⏱ ~30 sec</span>
+          <span className="bridge-meta-arrow">→</span>
+          <span>Arc</span>
         </div>
-
-        {/* Time */}
-        <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-white/3 border border-white/5 text-xs text-white/40">
-          <span>⏱</span>
-          <span>~5-10 min</span>
-          <span className="ml-auto">→</span>
-          <span className="text-emerald-400">Arc</span>
-        </div>
-
-        {/* Progress */}
-        {step !== "idle" && step !== "done" && step !== "error" && (
-          <div>
-            <p className="text-xs text-white/50 mb-2">
-              {step === "approving" && "Approving USDC..."}
-              {step === "burning" && "Burning on source chain..."}
-              {step === "attesting" && "Waiting for attestation..."}
-              {step === "minting" && "Minting on Arc..."}
-            </p>
-            <div className="flex gap-2">
-              {STEP_ORDER.map((s) => (
-                <StepDot key={s} step={s} current={step} />
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Done */}
-        {step === "done" && (
-          <div className="px-3 py-2 rounded-lg bg-green-500/10 border border-green-500/20 text-green-400 text-xs">
-            Bridge complete! USDC will appear on Arc shortly.
-          </div>
-        )}
-
-        {/* Actions */}
-        {!isConnected ? (
-          <button
-            onClick={() => {
-              const inj = connectors.find((c) => c.id === "injected");
-              if (inj) connect({ connector: inj });
-            }}
-            className="w-full py-3.5 rounded-xl font-medium text-white text-sm bg-indigo-600 hover:bg-indigo-500 transition-colors cursor-pointer"
-          >
-            Connect Wallet
-          </button>
-        ) : (
-          <div className="flex flex-col gap-2">
-            <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-xs">
-              <span className="text-white/40 font-mono">
-                {address?.slice(0, 6)}...{address?.slice(-4)}
-              </span>
-              <span className="text-white/30">{chain?.name}</span>
-              <button
-                onClick={() => disconnect()}
-                className="text-white/30 hover:text-white/60 underline cursor-pointer"
-              >
-                Disconnect
-              </button>
-            </div>
-            <button
-              onClick={handleBridge}
-              disabled={!amount || parseFloat(amount) <= 0 || busy}
-              className="w-full py-3.5 rounded-xl font-medium text-white text-sm bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
-            >
-              {busy ? "Bridging..." : step === "done" ? "Bridge Again" : `Bridge ${amount || "0"} USDC to Arc`}
-            </button>
-            {step === "done" && (
-              <button
-                onClick={reset}
-                className="text-xs text-white/30 hover:text-white/50 underline cursor-pointer"
-              >
-                Reset
-              </button>
-            )}
-          </div>
-        )}
-
-        {/* Error */}
-        {error && (
-          <div className="px-3 py-2 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-xs">
-            {error}
-          </div>
-        )}
       </div>
 
-      {/* Logs */}
-      {logs.length > 0 && (
-        <div className="glass rounded-2xl p-4">
-          <p className="text-xs text-white/40 mb-2 font-medium">Log</p>
-          <div className="flex flex-col gap-0.5 max-h-40 overflow-y-auto">
-            {logs.map((l, i) => (
-              <p key={i} className="text-[11px] text-white/50 font-mono break-all">
-                {l}
-              </p>
-            ))}
+      {/* Connect / Bridge */}
+      {!isConnected ? (
+        <button className="btn-connect" onClick={handleConnect}>
+          Connect Wallet
+        </button>
+      ) : (
+        <>
+          <div className="wallet-bar">
+            <div className="wallet-bar-left">
+              <span className="wallet-dot" />
+              <span className="wallet-bar-addr">{short(address)}</span>
+              <span className="wallet-bar-name">{chain?.name}</span>
+            </div>
+            <button className="wallet-bar-disconnect" onClick={() => disconnect()}>
+              Disconnect
+            </button>
           </div>
-          {txHash && (
-            <p className="text-[11px] text-indigo-400 font-mono mt-2 break-all">
-              Burn tx: {txHash}
-            </p>
+
+          <button
+            className="btn-connect"
+            disabled={!amount || parseFloat(amount) <= 0 || busy}
+            onClick={handleBridge}
+          >
+            {busy ? "Bridging…" : step === "done" ? "Bridge Again" : `Bridge ${amount || "0"} USDC`}
+          </button>
+        </>
+      )}
+
+      {/* Steps */}
+      {busy && (
+        <div className="steps">
+          {STEP_ORDER.map((s) => (
+            <div key={s} className="step">
+              <span className={`dot ${step === s ? "active" : STEP_ORDER.indexOf(step) > STEP_ORDER.indexOf(s) ? "done" : "idle"}`} />
+              <span className="label">{STEP_LABELS[s]}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Status */}
+      {finalState(step) && !busy && (
+        <div style={{ textAlign: "center" }}>
+          {step === "error" ? (
+            <span className="status-err">Failed</span>
+          ) : (
+            <span className="status-ok">✓ Complete</span>
           )}
         </div>
       )}
 
-      {/* Info */}
-      <div className="glass rounded-2xl p-4">
-        <p className="text-xs text-white/40 mb-2 font-medium">CCTP v2 Flow</p>
-        <ol className="flex flex-col gap-1 text-xs text-white/30 list-decimal list-inside">
-          <li>Approve USDC for TokenMessenger</li>
-          <li>Burn USDC via depositForBurn (domain 26)</li>
-          <li>Circle IRIS attests the burn</li>
-          <li>Relayer mints USDC on Arc</li>
-        </ol>
-      </div>
+      {/* Error */}
+      {error && (
+        <div style={{
+          padding: "10px 12px",
+          borderRadius: "var(--radius-xs)",
+          background: "var(--red-dim)",
+          border: "1px solid rgba(239,83,80,0.15)",
+          color: "var(--red)",
+          fontSize: 12,
+        }}>
+          {error}
+        </div>
+      )}
+
+      {/* Log */}
+      {logs.length > 0 && (
+        <div className="log-box">
+          {logs.map((l, i) => (
+            <div key={i} className="log-entry">
+              <span className="log-time">{l}</span>
+            </div>
+          ))}
+          {txHash && (
+            <div className="log-entry" style={{ marginTop: 4 }}>
+              <span className="log-time" style={{ color: "var(--accent)" }}>
+                Burn tx: {txHash}
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Reset */}
+      {step === "done" && (
+        <button
+          onClick={reset}
+          style={{
+            background: "none",
+            border: "none",
+            color: "var(--text-3)",
+            fontSize: 12,
+            cursor: "pointer",
+            fontFamily: "inherit",
+            textDecoration: "underline",
+            textAlign: "center",
+          }}
+        >
+          Reset
+        </button>
+      )}
     </div>
   );
+}
+
+function finalState(step: string): boolean {
+  return step === "done" || step === "error";
 }
