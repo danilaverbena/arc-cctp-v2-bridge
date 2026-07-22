@@ -4,13 +4,9 @@ import { useState, useCallback } from "react";
 import { useAccount, useWriteContract, useSwitchChain } from "wagmi";
 import { parseUnits } from "viem";
 import {
-  SOURCE_CHAINS,
-  USDC_ADDR,
-  MESSENGER_ADDR,
-  CCTP_DOMAIN,
-  ARC_DOMAIN,
-  IRIS_URL,
-  type SourceChain,
+  USDC_ADDR, MESSENGER_ADDR, CCTP_DOMAIN, IRIS_URL,
+  arcMainnet, arcTestnet,
+  type ChainInfo, type NetworkMode,
 } from "./chains";
 import { ERC20_ABI, TOKEN_MESSENGER_V2_ABI } from "./abis";
 
@@ -33,17 +29,11 @@ export function useBridge() {
   const { writeContractAsync } = useWriteContract();
 
   const [state, setState] = useState<BridgeState>({
-    step: "idle",
-    logs: [],
-    error: "",
-    txHash: "",
+    step: "idle", logs: [], error: "", txHash: "",
   });
 
   const log = useCallback((msg: string) => {
-    setState((s) => ({
-      ...s,
-      logs: [...s.logs, `[${new Date().toLocaleTimeString()}] ${msg}`],
-    }));
+    setState((s) => ({ ...s, logs: [...s.logs, `[${new Date().toLocaleTimeString()}] ${msg}`] }));
   }, []);
 
   const fetchAttestation = useCallback(
@@ -69,7 +59,7 @@ export function useBridge() {
   );
 
   const bridge = useCallback(
-    async (src: SourceChain, amount: string) => {
+    async (src: ChainInfo, amount: string, mode: NetworkMode) => {
       if (!address) return;
       setState({ step: "idle", logs: [], error: "", txHash: "" });
 
@@ -78,6 +68,8 @@ export function useBridge() {
       const srcDomain = CCTP_DOMAIN[src.id];
       const wei = parseUnits(amount, 6);
       const maxFee = parseUnits("0.01", 6);
+      const destDomain = 26;
+      const destChainId = mode === "testnet" ? arcTestnet.id : arcMainnet.id;
 
       try {
         if (chain?.id !== src.id) {
@@ -90,10 +82,7 @@ export function useBridge() {
         setState((s) => ({ ...s, step: "approving" }));
         log(`Approving ${amount} USDC...`);
         const approveHash = await writeContractAsync({
-          address: usdc,
-          abi: ERC20_ABI,
-          functionName: "approve",
-          args: [messenger, wei],
+          address: usdc, abi: ERC20_ABI, functionName: "approve", args: [messenger, wei],
         });
         log(`Approve tx: ${approveHash}`);
 
@@ -104,15 +93,7 @@ export function useBridge() {
           address: messenger,
           abi: TOKEN_MESSENGER_V2_ABI,
           functionName: "depositForBurn",
-          args: [
-            wei,
-            ARC_DOMAIN,
-            toBytes32(address),
-            usdc,
-            "0x0000000000000000000000000000000000000000" as `0x${string}`,
-            maxFee,
-            1000,
-          ],
+          args: [wei, destDomain, toBytes32(address), usdc, "0x0000000000000000000000000000000000000000" as `0x${string}`, maxFee, 1000],
         });
         setState((s) => ({ ...s, txHash: burnHash }));
         log(`Burn tx: ${burnHash}`);
@@ -125,7 +106,6 @@ export function useBridge() {
         setState((s) => ({ ...s, step: "done" }));
         log("Bridge complete!");
         log(`Attestation: ${attestation.slice(0, 30)}...`);
-        log("USDC will be minted on Arc by Circle relayer.");
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : "Unknown error";
         setState((s) => ({ ...s, step: "error", error: msg }));

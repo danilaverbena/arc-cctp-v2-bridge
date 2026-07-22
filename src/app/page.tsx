@@ -1,10 +1,14 @@
 "use client";
 
+import { useState } from "react";
 import dynamic from "next/dynamic";
+import type { NetworkMode } from "@/lib/chains";
 
 const Bridge = dynamic(() => import("@/components/Bridge"), { ssr: false });
 
 export default function Home() {
+  const [mode, setMode] = useState<NetworkMode>("testnet");
+
   return (
     <div style={{
       width: "100%",
@@ -45,26 +49,31 @@ export default function Home() {
           </span>
         </div>
         <div className="toggle">
-          <button className="active">Testnet</button>
-          <button>Mainnet</button>
+          <button
+            className={mode === "testnet" ? "active" : ""}
+            onClick={() => setMode("testnet")}
+          >
+            Testnet
+          </button>
+          <button
+            className={mode === "mainnet" ? "active" : ""}
+            onClick={() => setMode("mainnet")}
+          >
+            Mainnet
+          </button>
         </div>
       </header>
 
       {/* Description */}
       <p style={{ fontSize: 13, color: "var(--text-2)", lineHeight: 1.7 }}>
         Native USDC bridge via Circle CCTP V2 — burn, attest, mint. No wraps, no pools.
-        {" "}
-        <a href="https://faucet.circle.com" target="_blank" rel="noreferrer"
-          style={{ color: "var(--accent)", textDecoration: "none", fontWeight: 500 }}>
-          Faucet ↗
-        </a>
       </p>
 
-      <Bridge />
+      <Bridge mode={mode} />
 
       <footer className="footer">
         Circle App Kit · CCTP V2 ·{" "}
-        <a href="https://arcscan.app" target="_blank" rel="noreferrer">Arc</a>
+        {mode === "testnet" ? "Arc Testnet (5042002)" : "Arc Mainnet (5042)"}
       </footer>
     </div>
   );

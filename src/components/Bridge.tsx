@@ -1,8 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { useAccount, useConnect, useDisconnect } from "wagmi";
-import { SOURCE_CHAINS, type SourceChain } from "@/lib/chains";
+import { useAccount, useConnect, useDisconnect, useSwitchChain } from "wagmi";
+import {
+  MAINNET_SOURCES, TESTNET_SOURCES, CCTP_DOMAIN, USDC_ADDR, MESSENGER_ADDR, IRIS_URL,
+  arcMainnet, arcTestnet,
+  type ChainInfo, type NetworkMode,
+} from "@/lib/chains";
 import { useBridge, type BridgeStep } from "@/lib/useBridge";
 
 const STEP_ORDER: BridgeStep[] = ["approving", "burning", "attesting", "minting"];
@@ -10,28 +14,33 @@ const STEP_LABELS: Record<string, string> = {
   approving: "Approve", burning: "Burn", attesting: "Attest", minting: "Mint",
 };
 
-const CHAIN_COLORS: Record<number, string> = {
-  1: "#627EEA", 8453: "#0052FF", 42161: "#28A0F0",
-  10: "#FF0420", 137: "#8247E5", 43114: "#E84142",
-};
-
 const short = (a?: string | null) => a ? `${a.slice(0, 6)}…${a.slice(-4)}` : "";
 
-export default function Bridge() {
+interface Props {
+  mode: NetworkMode;
+}
+
+export default function Bridge({ mode }: Props) {
   const { address, isConnected, chain } = useAccount();
   const { connect, connectors } = useConnect();
   const { disconnect } = useDisconnect();
+  const { switchChainAsync } = useSwitchChain();
 
-  const [src, setSrc] = useState<SourceChain>(SOURCE_CHAINS[0]);
+  const sources = mode === "testnet" ? TESTNET_SOURCES : MAINNET_SOURCES;
+  const [src, setSrc] = useState<ChainInfo>(sources[0]);
   const [amount, setAmount] = useState("1.00");
   const [showPicker, setShowPicker] = useState(false);
 
   const { step, logs, error, txHash, bridge, reset } = useBridge();
   const busy = ["approving", "burning", "attesting", "minting"].includes(step);
 
+  const destName = mode === "testnet" ? "Arc Testnet" : "Arc Mainnet";
+  const destDomain = mode === "testnet" ? 26 : 26;
+  const arcId = mode === "testnet" ? arcTestnet.id : arcMainnet.id;
+
   const handleBridge = () => {
     if (!amount || parseFloat(amount) <= 0) return;
-    bridge(src, amount);
+    bridge(src, amount, mode);
   };
 
   const handleConnect = () => {
@@ -42,11 +51,18 @@ export default function Bridge() {
   return (
     <div className="w-full flex flex-col gap-3">
       {/* Banner */}
-      <div className="banner pending">
-        <strong>Arc Mainnet is in preview.</strong>
-        <span>Attestation may take 5-10 min until Circle enables production IRIS for domain 26.</span>
-        <span className="warn">Operations with real funds.</span>
-      </div>
+      {mode === "testnet" ? (
+        <div className="banner pending">
+          <strong>Testnet mode.</strong>
+          <span>Get test USDC from the <a href="https://faucet.circle.com" target="_blank" rel="noreferrer" style={{color:"var(--accent)"}}>Circle Faucet</a>.</span>
+        </div>
+      ) : (
+        <div className="banner pending">
+          <strong>Arc Mainnet is in preview.</strong>
+          <span>Attestation may take 5-10 min until Circle enables production IRIS for domain 26.</span>
+          <span className="warn">Operations with real funds.</span>
+        </div>
+      )}
 
       {/* Bridge Widget */}
       <div className="glass-card">
@@ -58,7 +74,7 @@ export default function Bridge() {
               className={`bridge-chain-btn ${showPicker ? "active" : ""}`}
               onClick={() => setShowPicker(!showPicker)}
             >
-              <span className="bridge-chain-icon" style={{ background: CHAIN_COLORS[src.id] ?? "#4F6EF7" }}>
+              <span className="bridge-chain-icon" style={{ background: src.color }}>
                 {src.name[0]}
               </span>
               {src.name}
@@ -68,15 +84,13 @@ export default function Bridge() {
 
           {showPicker && (
             <div className="chain-picker">
-              {SOURCE_CHAINS.map((c) => (
+              {sources.map((c) => (
                 <button
                   key={c.id}
                   className={`chain-option ${src.id === c.id ? "selected" : ""}`}
                   onClick={() => { setSrc(c); setShowPicker(false); }}
                 >
-                  <span className="bridge-chain-icon" style={{ background: CHAIN_COLORS[c.id] ?? "#4F6EF7" }}>
-                    {c.name[0]}
-                  </span>
+                  <span className="bridge-chain-icon" style={{ background: c.color }}>{c.icon}</span>
                   {c.name}
                 </button>
               ))}
@@ -103,8 +117,8 @@ export default function Bridge() {
           <div className="bridge-label">To</div>
           <div className="bridge-chain-row">
             <span className="bridge-chain-btn" style={{ cursor: "default" }}>
-              <span className="bridge-chain-icon" style={{ background: "#10B981" }}>A</span>
-              Arc Mainnet
+              <span className="bridge-chain-icon" style={{ background: mode === "testnet" ? "#30D99A" : "#10B981" }}>A</span>
+              {destName}
             </span>
           </div>
         </div>
@@ -113,7 +127,7 @@ export default function Bridge() {
         <div className="bridge-meta">
           <span className="bridge-meta-time">⏱ ~30 sec</span>
           <span className="bridge-meta-arrow">→</span>
-          <span>Arc</span>
+          <span>{destName}</span>
         </div>
       </div>
 
@@ -155,21 +169,16 @@ export default function Bridge() {
         </div>
       )}
 
-      {/* Done */}
       {step === "done" && !busy && (
-        <div className="done-box">✓ Bridge complete! USDC will appear on Arc shortly.</div>
+        <div className="done-box">✓ Bridge complete! USDC will appear on {destName} shortly.</div>
       )}
 
-      {/* Error */}
       {error && <div className="error-box">{error}</div>}
 
-      {/* Log */}
       {logs.length > 0 && (
         <div className="log-box">
           {logs.map((l, i) => (
-            <div key={i} className="log-entry">
-              <span className="log-text">{l}</span>
-            </div>
+            <div key={i} className="log-entry"><span className="log-text">{l}</span></div>
           ))}
           {txHash && (
             <div className="log-entry" style={{ marginTop: 4 }}>
@@ -179,11 +188,8 @@ export default function Bridge() {
         </div>
       )}
 
-      {/* Reset */}
       {step === "done" && (
-        <button className="glass-btn full" onClick={reset} style={{ color: "var(--text-3)" }}>
-          Reset
-        </button>
+        <button className="glass-btn full" onClick={reset} style={{ color: "var(--text-3)" }}>Reset</button>
       )}
     </div>
   );
